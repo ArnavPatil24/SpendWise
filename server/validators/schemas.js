@@ -195,10 +195,21 @@ const incomeRaise = Joi.object({
   effectiveFrom: day('Effective from').required()
 });
 
+// ---------- Webhooks ----------
+const webhookSms = Joi.object({
+  text: Joi.string().trim().min(5).max(1000).required().label('SMS message')
+});
+
+const webhookToggle = Joi.object({
+  enabled: Joi.boolean().required()
+});
+
 module.exports = {
   forgotPassword,
   resetPassword,
   deleteAccount,
+  webhookSms,
+  webhookToggle,
   categoryCreate,
   categoryUpdate,
   categoryDeleteQuery,

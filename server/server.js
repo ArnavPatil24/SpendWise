@@ -81,6 +81,7 @@ app.use('/api/goals', require('./routes/goals'));
 app.use('/api/recurring', require('./routes/recurring'));
 app.use('/api/categories', require('./routes/categories'));
 app.use('/api/income', require('./routes/income'));
+app.use('/api/webhooks', require('./routes/webhooks'));
 
 app.use(notFound);
 app.use(errorHandler);

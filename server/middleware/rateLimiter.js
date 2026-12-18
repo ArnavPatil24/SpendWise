@@ -36,4 +36,10 @@ const resetLimiter = make(
   'Too many password reset requests. Please try again in an hour.'
 );
 
-module.exports = { apiLimiter, authLimiter, loginIpLimiter, resetLimiter };
+// Webhook endpoint protection against automated spam/brute force.
+const webhookLimiter = make(
+  { windowMs: 15 * 60 * 1000, limit: 60 },
+  'Too many webhook requests. Please try again later.'
+);
+
+module.exports = { apiLimiter, authLimiter, loginIpLimiter, resetLimiter, webhookLimiter };
