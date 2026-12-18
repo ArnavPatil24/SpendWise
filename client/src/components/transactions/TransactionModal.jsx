@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Globe2, History, Sparkles } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Camera, Globe2, History, Sparkles } from 'lucide-react';
 import api from '../../api/client';
 import ModalShell from '../ui/ModalShell';
 import Segmented from '../ui/Segmented';
@@ -7,8 +7,10 @@ import CategorySelect from '../categories/CategorySelect';
 import { currencies, symbols } from '../../constants';
 import { useCategories } from '../../context/CategoryContext';
 import { useFinance } from '../../context/FinanceContext';
+import { useToast } from '../../context/ToastContext';
 import { dateInput, money } from '../../utils/format';
 import { parseQuickEntry } from '../../utils/quickAdd';
+import { parseReceiptText } from '../../utils/receiptParser';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useFormat } from '../../hooks/useFormat';
 
@@ -16,6 +18,7 @@ export default function TransactionModal({ initial, preset, defaultDate, onClose
   const { base, fmtDate } = useFormat();
   const { custom, listFor } = useCategories();
   const { incomeSources } = useFinance();
+  const toast = useToast();
   const editing = Boolean(initial);
   const seed = initial || preset || {}; // a preset fills a NEW entry (for example "add a payment" on an income source)
 
@@ -32,6 +35,8 @@ export default function TransactionModal({ initial, preset, defaultDate, onClose
 
   const [quick, setQuick] = useState('');
   const [understood, setUnderstood] = useState(null);
+  const [scanStatus, setScanStatus] = useState('');
+  const scanInput = useRef(null);
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const skipSuggest = useRef(true); // don't pop the list open for text we filled in ourselves
@@ -81,6 +86,54 @@ export default function TransactionModal({ initial, preset, defaultDate, onClose
     setShowSuggestions(false);
   }
 
+  async function onScanReceipt(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      toast.error('Please choose a JPG, PNG, or WebP receipt image.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Receipt image must be smaller than 10 MB.');
+      return;
+    }
+
+    let worker;
+    try {
+      setScanStatus('Loading scanner…');
+      const { createWorker } = await import('tesseract.js');
+      worker = await createWorker('eng', 1, {
+        logger: m => {
+          if (m.status === 'recognizing text') {
+            setScanStatus(`Scanning receipt… ${Math.round((m.progress || 0) * 100)}%`);
+          }
+        }
+      });
+      const { data } = await worker.recognize(file);
+      const parsed = parseReceiptText(data.text, custom);
+      if (!parsed || !parsed.amount) {
+        toast.info('Could not detect an amount on that image. Try a clearer crop or enter manually.');
+        return;
+      }
+      skipSuggest.current = true;
+      setType(parsed.type);
+      setTitle(parsed.title);
+      setAmount(parsed.amount);
+      setCategory(parsed.category);
+      setDate(parsed.date);
+      setCurrency(base);
+      setRate(1);
+      setUnderstood(parsed);
+      toast.success('Receipt scanned in your browser. Review and save.');
+    } catch {
+      toast.error('Could not scan that receipt image.');
+    } finally {
+      await worker?.terminate().catch(() => {});
+      setScanStatus('');
+    }
+  }
+
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -97,13 +150,31 @@ export default function TransactionModal({ initial, preset, defaultDate, onClose
       <form className="form" onSubmit={submit}>
         {!editing && (
           <div className="quick-entry">
-            <label>
+            <div className="quick-entry-head">
               <span className="quick-label"><Sparkles size={14} /> Quick entry</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={Boolean(scanStatus)}
+                onClick={() => scanInput.current?.click()}
+              >
+                <Camera size={14} /> {scanStatus || 'Scan receipt'}
+              </button>
+              <input
+                ref={scanInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                hidden
+                onChange={onScanReceipt}
+              />
+            </div>
+            <label aria-label="Quick entry">
               <input
                 value={quick}
                 onChange={e => onQuickChange(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
-                placeholder="Try: coffee 180 yesterday, or salary 50k"
+                placeholder="Try: coffee 180 yesterday, or scan a bill"
                 autoComplete="off"
               />
             </label>

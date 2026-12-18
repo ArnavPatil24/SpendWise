@@ -3,6 +3,7 @@ import api, { errorMessage } from '../api/client';
 import SectionTitle from '../components/ui/SectionTitle';
 import Switch from '../components/ui/Switch';
 import CategoriesPanel from '../components/categories/CategoriesPanel';
+import SmsAutomationPanel from '../components/settings/SmsAutomationPanel';
 import { currencies, currencyNames } from '../constants';
 import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
@@ -85,6 +86,8 @@ export default function Settings() {
         </section>
 
         <CategoriesPanel />
+
+        <SmsAutomationPanel />
 
         <section className="panel">
           <div className="settings-head"><i className="tile tile-brand"><CalendarDays size={19} /></i><div><h3>Display</h3><p>Dates and number formats.</p></div></div>
